@@ -41,35 +41,40 @@ function home(msg=''){
 }
 function calibrate(){
  state='check'
- menu(tracked?'READY':'CONNECTING',tracked?'Blink to switch. Smile to jump.<br>Practise here or drop in now.':'Face the camera. In low light, tap Torch.',[...(tracked?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
+ menu(tracked?'READY':'CONNECTING',tracked?'Blink to switch. Smile to jump.<br>For a bonus, wait for BLINK NOW, then SMILE NOW at the rail.':'Face the camera. In low light, tap Torch.',[...(tracked?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
 }
 function signal(e){
  if(e==='starting'||e==='startingPreview'){live=true;tracked=false;bc=sc=0;calibrate();return}
  if(['denied','nosignal','error','timeout','nokey','busy'].includes(e)){home('Camera unavailable or session ended. Retry or ride with taps.');return}
  if(!live)return
  if(e==='off'){live=false;home();return}
- if(e==='lost'){tracked=false;if(state==='ride'||state==='paused'){state='paused';menu('HOLD','Tracking lost. Timer paused.<br>Too dark? Try Torch.',[['Exit',()=>home()]])}else if(state==='check')calibrate();return}
+ if(e==='lost'){clearLine();tracked=false;if(state==='ride'||state==='paused'){state='paused';menu('HOLD','Tracking lost. Timer paused.<br>Too dark? Try Torch.',[['Exit',()=>home()]])}else if(state==='check')calibrate();return}
  if(e==='open'){tracked=true;if(state==='paused')menu('READY','Tracking restored.',[['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])
  else if(state==='check')calibrate();return}
  if(!tracked||!['blink','smile'].includes(e))return
+ if(state!=='check'&&state!=='ride')return
  if(e==='blink')bc++;else sc++
  if(state==='check')return
- move(e==='blink')
+ move(e==='blink',e.toUpperCase())
 }
 function show(){$('main').hidden=true;$('aside').hidden=$('#exit').hidden=false}
-function start(cam){unlockAudio();impactEnd=0;course=[];distance=0;pace=18;boostUntil=0;shield=false;jumpDuration=1.05;serial=0;for(let z=90;z<VIEW+GAP;z+=GAP)addRow(z);world=0;live=cam;t=points=hits=combo=0;lastFlip=-1;air=-2;hp=3;x=side=-1;next=2.5;type=-1;until=0;state='ride';show()}
-function move(flip){unlockAudio();
+let action='',actionEnd=0,link=false,turns=0,turnSource='',launch='',perfects=0
+function report(msg){action=msg;actionEnd=t+1.5}
+function clearLine(){action='';actionEnd=0;link=false;turns=0;launch=turnSource=''}
+function timing(dt){return dt>=.25&&dt<=.90}
+function start(cam){clearLine();bc=sc=perfects=0;unlockAudio();impactEnd=0;course=[];distance=0;pace=18;boostUntil=0;shield=false;jumpDuration=1.05;serial=0;for(let z=90;z<VIEW+GAP;z+=GAP)addRow(z);world=0;live=cam;t=points=hits=combo=0;lastFlip=-1;air=-2;hp=3;x=side=-1;next=2.5;type=-1;until=0;state='ride';show()}
+function move(flip,src='TAP'){unlockAudio();
  if(state!=='ride')return
- if(flip){if(t-lastFlip<.36)return;side=-side;lastFlip=t;sfx('carve')}
- else{if(t-air<jumpDuration)return;jumpDuration=1.05;air=t;sfx('jump')}
+ if(flip){if(t-lastFlip<.36)return report(src+' · COOLDOWN');side=-side;turns++;turnSource=src;report(src+' → '+(side<0?'LEFT':'RIGHT'));lastFlip=t;sfx('carve')}
+ else{if(t-air<jumpDuration)return report(src+' · AIRBORNE');launch=src;report(src+' → JUMP');jumpDuration=1.05;air=t;sfx('jump')}
  native?.buzz()
 }
 $('#flip').onclick=()=>move(true);$('#hop').onclick=()=>move(false);$('#exit').onclick=()=>{state='paused';menu('PAUSED','Take a breather.', [['Resume',()=>{if(live&&!tracked)return;state='ride';show()}],['Exit',()=>home()]])}
-onkeydown=e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(!e.repeat&&['ArrowLeft','ArrowRight',' '].includes(e.key))move(e.key!==' ')}
+onkeydown=e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(!e.repeat&&['ArrowLeft','ArrowRight',' '].includes(e.key))move(e.key!==' ','KEY')}
 function addRow(z){
- const n=serial++,lane=n%3===1?0:(Math.random()<.5?-1:1);
- course.push({z,kind:'obstacle',lane});
- const kind=['ramp','boots','shield','gem'][n%4];
+ const n=serial++,lane=n===0?-1:n%3===1?0:(Math.random()<.5?-1:1);
+ course.push({z,kind:'obstacle',lane,gate:n%3===0});
+ const kind=n%3===0?'gem':['ramp','boots','shield','gem'][n%4];
  course.push({z:z+GAP*.5,kind,lane:Math.random()<.5?-1:1});
 }
 function jumpHeight(){return t>=air&&t-air<jumpDuration?Math.sin((t-air)/jumpDuration*Math.PI):0}
@@ -87,11 +92,17 @@ function step(dt){
     if(good){combo++;let n=100+Math.min(5,combo-1)*25;points+=n;announce('+'+n+'  × '+combo);sfx('pass')}
     else if(shield){shield=false;combo=0;saved=true;impactEnd=t+1.25;until=0;sfx('shield')}
     else{combo=0;hp--;saved=false;impactEnd=t+1.45;until=0;sfx('hit');native?.buzz()}
-    hits++;
-    if(!hp){state='end';best=Math.max(points,best);menu('WIPEOUT','No lives left<br>'+points+' pts · Best '+best+'<br>'+Math.floor(distance)+' m travelled',[['Ride again',()=>live&&!tracked?calibrate():start(live)],['Main menu',()=>home()]]);return}
+    const delta=t+o.z/pace-lastFlip
+    const linked=good&&link&&o.lane===0&&launch&&(live?launch==='SMILE':launch!=='RAMP')
+    link=good&&o.gate&&turns===1&&timing(delta)&&(!live||turnSource==='BLINK')
+    if(linked){points+=250;perfects++;announce('AURORA LINK +250')}
+    else if(link){points+=150;announce('PERFECT +150')}
+    else if(good&&o.gate&&!turns){points+=50;announce('HOLD +50')}
+    turns=0;hits++;
+    if(!hp){state='end';best=Math.max(points,best);menu('WIPEOUT','No lives left<br>'+points+' pts · Best '+best+'<br>'+Math.floor(distance)+' m · '+perfects+' Aurora links',[['Ride again',()=>live&&!tracked?calibrate():start(live)],['Main menu',()=>home()]]);return}
    }else if(aligned){
     points+=50;
-    if(o.kind==='ramp'){air=t;jumpDuration=1.65;announce('SUPER JUMP!');sfx('jump')}
+    if(o.kind==='ramp'){launch='RAMP';report('RAMP → AUTO JUMP');air=t;jumpDuration=1.65;announce('SUPER JUMP!');sfx('jump')}
     if(o.kind==='boots'){boostUntil=t+5;announce('SPEED BOOTS · 5s');sfx('boost')}
     if(o.kind==='shield'){shield=true;announce('SHIELD READY');sfx('shield')}
     if(o.kind==='gem'){points+=200;announce('+250 AURORA GEM');sfx('gem')}
@@ -160,6 +171,10 @@ function draw(){
   const p=project(o.z,o.lane),{X,Y}=p,k=p.scale;
   g.save();g.globalAlpha=Math.min(1,(VIEW-o.z)/25);
   if(o.kind==='obstacle'){
+   if(o.gate&&o.z>0){
+    const q=project(o.z,-o.lane),r=55*k
+    g.save();g.translate(q.X,q.Y);g.scale(1,.35);g.strokeStyle=timing(o.z/pace)?lime:aqua;g.lineWidth=6*k;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();g.restore()
+   }
    if(o.lane!==0){const h=295*k;terrainShadow(X,Y,h*.3,h*.05,-.1);g.drawImage(sprites[2],X-h/3,Y-h,h*2/3,h)}
    else{const w=334*k;terrainShadow(X,Y,w*.5,w*.04,0);g.drawImage(sprites[5],X-w/2,Y-w*.25,w,w/3)}
   }else{
@@ -203,14 +218,15 @@ function draw(){
  if(t>=impactEnd&&(shield||t<boostUntil)){panel(84,204,222,25,lime);label((shield?'SHIELD  ':'')+(t<boostUntil?'BOOST '+Math.ceil(boostUntil-t)+'s':''),195,222,13,lime)}
  panel(7,10,100,63,aqua);words(points.toLocaleString('en-US'),55,40,27,'white',86)
  for(let i=0;i<3;i++){g.save();g.translate(28+i*26,56);g.fillStyle=i<hp?'#ff1683':'#344661';g.fill(new Path2D('M0 8C-20 -5 -6 -12 0 -5C6 -12 20 -5 0 8'));g.restore()}
- const cmd=rail?(t-air+gap<=jumpDuration?'AIR TIME':gap>1?'RAIL AHEAD':live?'SMILE TO JUMP':'JUMP NOW'):target?(live?'BLINK TO SWITCH':'SWITCH LANES'):'HOLD LINE'
+ const gateAhead=course.find(o=>o.kind==='obstacle'&&o.z>0)?.gate&&target
+ const cmd=gateAhead&&gap>.9?'WAIT FOR GATE':gateAhead&&live?'BLINK NOW':link&&gap>.9?'WAIT FOR RAIL':rail?(t-air+gap<=jumpDuration?'AIR TIME':gap>1?'RAIL AHEAD':live?'SMILE TO JUMP':'JUMP NOW'):target?(live?'BLINK TO SWITCH':'SWITCH LANES'):'HOLD LINE'
  g.save();g.translate(195,97);g.shadowBlur=5;g.shadowColor=lime
  if(rail){circle(lime,0,0,18);circle(navy,-6,-5,2);circle(navy,6,-5,2);g.strokeStyle=navy;g.lineWidth=3;g.beginPath();g.arc(0,0,10,.3,Math.PI-.3);g.stroke()}
  else if(live){g.fillStyle=lime;g.fill(new Path2D('M-27 0 Q0 -29 27 0 Q0 29 -27 0'));circle(navy,0,0,11);circle(lime,0,0,6)}
  else words(target?(side<0?'❯❯':'❮❮'):'✓',0,9,26,lime)
  g.restore()
  panel(72,119,246,38,lime)
- words(t<until?feedback:cmd,178,146,19,'white',165);words(rail?'↑':target?(side<0?'→':'←'):'✓',292,146,23,lime)
+ words(t<until&&gap>1?feedback:cmd,178,146,19,'white',165);words((gateAhead||link)&&gap>.9?'…':rail?'↑':target?(side<0?'→':'←'):'✓',292,146,23,lime)
  if(t<impactEnd){
    const color=saved?aqua:'#ff3462',left=impactEnd-t
    g.save()
@@ -222,7 +238,17 @@ function draw(){
    if(!saved){g.strokeStyle=color;g.lineWidth=3;g.beginPath();g.arc(28+26*hp,56,11+4*left,0,Math.PI*2);g.stroke()}
    g.restore()
  }
- if(live)label('B '+bc+'   S '+sc,348,82,12,'white')
+ const upcoming=course.find(o=>o.kind==='obstacle'&&o.z>0)
+ const timed=upcoming?.gate&&target&&gap<=1.6
+ panel(112,10,207,63,aqua)
+ words(live?'SmartSpectra · B '+bc+'  S '+sc:'MANUAL · LINKS '+perfects,215,34,13,aqua,179)
+ words(t<actionEnd?action:live?'BLINK / SMILE':'TAP / KEYS',215,58,15,'white',180)
+ if(timed||(link&&t-air>=jumpDuration)){
+   const ready=timed&&timing(gap)
+   panel(91,233,208,26,ready?lime:aqua)
+   words(link?(gap>.9?'LINK · WAIT FOR RAIL':live?'SMILE NOW +250':'JUMP NOW +250'):ready?(live?'BLINK NOW +150':'CARVE NOW +150'):gap<.25?'DODGE!':'PERFECT LINE',195,251,13,ready?lime:'white',185)
+   if(timed)rect(ready?lime:aqua,100,256,190*Math.max(0,gap/1.6),2)
+ }
  }else if(state==='check'){panel(30,32,330,62,aqua);words('Blinks '+bc+'   /   Smiles '+sc,195,71,21,mint)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)audioCtx?.suspend();else if(!muted)audioCtx?.resume().catch(()=>{});if(document.hidden&&state==='ride'){state='paused';menu('PAUSED','Ready to ride?', [['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])}})

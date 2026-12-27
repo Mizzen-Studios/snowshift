@@ -1,4 +1,4 @@
-# Snowshift · Android 0.18
+# Snowshift · Android 0.19
 Front-camera controls use Presage SmartSpectra 3.5.0. No credentials, SDK binaries or tester APK included. Gradle resolves the dependency from Maven. Use your own authorized account and check applicable usage limits and terms first.
 
 ## Run
