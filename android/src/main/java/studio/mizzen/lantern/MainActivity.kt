@@ -46,37 +46,33 @@ class MainActivity: ComponentActivity(){
  private fun consent(){
   if(busy){ emit("busy");return }
   if(active || !visible) return
-  val bundled=assets.list("")?.contains("owner.dat")==true
+  showVideo=false
+  if(assets.list("")?.contains("owner.dat")==true){
+   token=assets.open("owner.dat").bufferedReader().use { it.readText().trim() }
+  }
+  if(token.isNotBlank()){requestCamera();return}
   val field=EditText(this).apply{
    hint=if(token.isEmpty()) "Presage API key" else "Use this session’s key"
    isSingleLine=true; isSaveEnabled=false
    inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
    importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO
   }
-  val disclosure=if(bundled) "Private build · key included. Do not share." else "Key held in memory until exit."
-  val opt=CheckBox(this).apply{
-   text="Show live camera crop on screen (visible in recordings)"
-   isChecked=false
-  }
-  val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;if(!bundled)addView(field)}
-  val dialog=AlertDialog.Builder(this).setTitle("Aurora Rush · gesture controls")
-   .setMessage("SmartSpectra uses your selfie camera for blink and facial expression detection. Presage may process data online. SDK telemetry off. No face recording. $disclosure Tap Exit to stop. Camera stops after 3 minutes.")
-   .setView(fields).setNegativeButton("Cancel",null).setPositiveButton("I agree · start"){_,_->
-    showVideo=opt.isChecked
-    val k=if(bundled) assets.open("owner.dat").bufferedReader().use { it.readText().trim() } else field.text.toString().trim()
-    if(k.isNotEmpty()) token=k
+  val dialog=AlertDialog.Builder(this).setTitle("SmartSpectra key")
+   .setMessage("Use your own key. It stays in app memory for this session.")
+   .setView(field).setNegativeButton("Cancel",null).setPositiveButton("Start"){_,_->
+    token=field.text.toString().trim()
     field.text.clear()
-    when {
-     token.isBlank() -> emit("nokey")
-     checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED -> begin()
-     else -> permission.launch(Manifest.permission.CAMERA)
-    }
+    requestCamera()
    }.create()
   dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
   dialog.show()
-  // Overlap provider initialization with reading the disclosure. No use case
-  // is bound, no frames are acquired, and only begin() can start SmartSpectra.
-  runCatching { ProcessCameraProvider.getInstance(applicationContext) }
+ }
+ private fun requestCamera(){
+  when {
+   token.isBlank() -> emit("nokey")
+   checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED -> begin()
+   else -> permission.launch(Manifest.permission.CAMERA)
+  }
  }
  @Suppress("SetJavaScriptEnabled")
  override fun onCreate(state:Bundle?){

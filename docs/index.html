@@ -12,6 +12,8 @@ aside{bottom:4%;gap:5%;filter:drop-shadow(0 0 5px #22fbff)}aside button,#exit{ba
 #torch[aria-pressed=true]{background:white;color:#05152c;border-color:#05152c}
 body.lit{background:white}
 body.lit #game{top:2.5dvh;height:95dvh;width:min(92vw,52.25dvh);box-shadow:none}
+#privacy{display:block;margin:10px auto 0;padding:9px 11px;background:#03162de8;border-left:3px solid #58f5ff;text-align:left;font:500 clamp(12px,3.5cqw,15px)/1.32 Arial;color:#effcff}
+#privacy strong{color:#72faff;font-weight:900}
 </style><div id=game>
 <canvas width=780 height=1560></canvas><main><small>AURORA RUSH</small><h1></h1><p></p><section style="width:100%"></section></main><aside hidden><button id=flip>Switch</button><button id=hop><svg viewBox="0 0 48 42" aria-hidden="true" fill="#dcff22"><circle cx="31" cy="6" r="5"/><path d="M5 16L19 7L29 10L36 16L44 11L46 14L36 22L28 18L21 23L28 24L27 34H22V28L12 29L10 24L21 14L18 13L7 19ZM1 39Q24 37 41 24L44 25Q28 42 1 41Z"/></svg>Jump</button></aside><button id=exit aria-label="Pause" hidden>Ⅱ</button>
 </div><button id="torch" aria-pressed="false" aria-label="Screen torch">TORCH<br>OFF</button><script>
@@ -37,7 +39,7 @@ function menu(title,desc,actions){
 function home(msg=''){
  light(false);state='home';if(live){live=false;native?.stop()}
  if(!native){menu('SNOWSHIFT',msg||'Switch lanes to dodge pines. Jump pink rails. Collect ramps ↑, speed boots » and shields S.<br>← / → switch · Space jumps · or tap<br><small style="font-size:11px;letter-spacing:1px">WEB PLAY · NO CAMERA</small>',[['Ride with taps',()=>start(false)]]);return}
- menu('SNOWSHIFT',msg||'Blink to switch sides. Smile to jump.<br>Dodge pines, jump rails and collect ramps, boots and shields.',[['Camera run',()=>native?native.camera():home('Camera requires the Android build.')],['Ride with taps',()=>start(false)]])
+ menu('SNOWSHIFT',(msg||'Blink to switch sides. Smile to jump.')+'<span id="privacy"><strong>SMARTSPECTRA</strong> · Your front camera detects blinks and smiles. Presage may process data online. No face recording by the game. SDK telemetry off. Exit stops capture, or it stops after 3 minutes.</span>',[['Agree & start camera',()=>native.camera()],['Ride with taps',()=>start(false)]])
 }
 function calibrate(){
  state='check'

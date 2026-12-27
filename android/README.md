@@ -1,4 +1,4 @@
-# Snowshift · Android 0.19
+# Snowshift · Android 0.20
 Front-camera controls use Presage SmartSpectra 3.5.0. No credentials, SDK binaries or tester APK included. Gradle resolves the dependency from Maven. Use your own authorized account and check applicable usage limits and terms first.
 
 ## Run
@@ -11,7 +11,7 @@ If a package is already installed, use another device rather than replacing it. 
 
     adb install build/outputs/apk/debug/*-debug.apk
 
-Open Snowshift → Camera run. Only with participant consent, enter your own API key in the secure dialog, agree and grant camera permission. Never commit keys or package them as assets. Wait for READY. Blink and smile separately and watch the counts, then Drop in. Torch adds a white screen border, not a hardware flash. Exit stops capture; Pause alone does not. Ride with taps is the no-camera option.
+With participant consent, choose Agree & start camera. Enter your own API key in the secure dialog and grant Android camera permission. Never commit keys or package them as assets. Wait for READY. Blink and smile separately and watch the counts, then Drop in. Torch adds a white screen border, not a hardware flash. Exit stops capture; Pause alone does not. Ride with taps is the no-camera option.
 
 ## Follow the signal
 [MainActivity.kt](src/main/java/studio/mizzen/lantern/MainActivity.kt) observes BLINKING and EXPRESSIONS. A stable open sample arms the next blink, with a 350 ms minimum between emitted blinks. Happiness uses a separate rearm threshold. In [game.html](src/main/assets/game.html), signal() updates counts and forwards events to move(). Counts indicate detection, not necessarily an accepted move: another jump while airborne is ignored. Ramps launch automatically. Tracking loss pauses the run. The browser edition is not proof of SDK use.
