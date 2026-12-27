@@ -8,36 +8,47 @@ h1{font:italic 1000 12cqw Arial;text-shadow:0 3px #086079,0 6px #031426}small{fo
 button{background:#cdff36;color:#041735;font-weight:900;font-style:italic;cursor:pointer;border-radius:5px;clip-path:polygon(5% 0,100% 0,100% 75%,95% 100%,0 100%,0 25%)}aside button,button+button,#exit{background:#081734ee;color:#deff66;border:1px solid #5bffef}button:active{background:#ff3086;color:white}
 p{font-size:clamp(13px,4cqw,18px);margin:1.3vh auto}aside{bottom:3%}aside button{font-size:5cqw}#exit{top:2.4%}
 aside{bottom:4%;gap:5%;filter:drop-shadow(0 0 5px #22fbff)}aside button,#exit{background:linear-gradient(#182d46,#030f23);color:white;border:none;border-radius:0;background:linear-gradient(155deg,#caffff,#17dde7 55%,#86fbff);position:relative;isolation:isolate;clip-path:polygon(9% 0,96% 0,100% 10%,97% 72%,90% 100%,4% 100%,0 90%,3% 22%);font:italic 900 6.4cqw Arial;letter-spacing:-.02em;padding:1.8vh 0;text-shadow:none}aside button:before{color:#deff27;font-size:7cqw;vertical-align:middle;margin-right:2cqw;text-shadow:1px 0 #deff27}#flip:before{content:'❯❯'}#hop svg{width:10cqw;height:9cqw;vertical-align:middle;margin-right:2cqw}aside button:after,#exit:after{content:'';position:absolute;inset:1.4px;clip-path:inherit;z-index:-1;background:linear-gradient(155deg,#234961,#0c1731 60%,#163950)}aside button:active:after{background:#901563}#exit{position:absolute;top:1.5%;right:2%;padding:0;width:13%;height:6%;font-size:6cqw;color:#c8ffff}
+#torch{position:fixed;left:1vw;top:10dvh;width:18vw;max-width:78px;min-height:46px;margin:0;padding:4px 0;font:900 12px/1.25 Arial;background:#071633;color:white;border:2px solid #80faff;z-index:6}
+#torch[aria-pressed=true]{background:white;color:#05152c;border-color:#05152c}
+body.lit{background:white}
+body.lit #game{top:2.5dvh;height:95dvh;width:min(92vw,52.25dvh);box-shadow:none}
 </style><div id=game>
 <canvas width=780 height=1560></canvas><main><small>AURORA RUSH</small><h1></h1><p></p><section style="width:100%"></section></main><aside hidden><button id=flip>Switch</button><button id=hop><svg viewBox="0 0 48 42" aria-hidden="true" fill="#dcff22"><circle cx="31" cy="6" r="5"/><path d="M5 16L19 7L29 10L36 16L44 11L46 14L36 22L28 18L21 23L28 24L27 34H22V28L12 29L10 24L21 14L18 13L7 19ZM1 39Q24 37 41 24L44 25Q28 42 1 41Z"/></svg>Jump</button></aside><button id=exit aria-label="Pause" hidden>Ⅱ</button>
-</div><script>
+</div><button id="torch" aria-pressed="false" aria-label="Screen torch">TORCH<br>OFF</button><script>
 const $=q=>document.querySelector(q),g=$('canvas').getContext('2d'),native=window.Auction
+const torch=$('#torch')
+function light(on){
+ document.body.classList.toggle('lit',on)
+ torch.setAttribute('aria-pressed',String(on))
+ torch.innerHTML='TORCH<br>'+(on?'ON':'OFF')
+}
+torch.onclick=()=>light(!document.body.classList.contains('lit'))
 g.scale(2,2)
 let impactEnd=0,saved=false;
 let course=[],distance=0,pace=18,boostUntil=0,shield=false,jumpDuration=1.05,serial=0;
 const VIEW=240, GAP=72;
 function project(z,lane=0){const scale=20/(Math.max(-5,z)+20);return {scale,X:195+lane*86*scale,Y:260+330*scale}}
-function speedAt(seconds){return Math.min(34,18+seconds*.13)}
+function speedAt(seconds){return Math.min(34,18+seconds*.32)}
 let state='home',live=false,tracked=false,bc=0,sc=0,side=-1,x=-1,t=0,world=0,air=-2,lastFlip=-1,hp=3,points=0,combo=0,best=0,hits=0,next=2.5,type=1,feedback='',until=0,check=false
 function menu(title,desc,actions){
  $('main').hidden=false;$('aside').hidden=$('#exit').hidden=true;$('h1').textContent=title;$('p').innerHTML=desc;$('section').replaceChildren()
  for(let [name,f] of actions){let b=document.createElement('button');b.textContent=name;b.onclick=f;$('section').append(b)}
 }
 function home(msg=''){
- state='home';if(live){live=false;native?.stop()}
+ light(false);state='home';if(live){live=false;native?.stop()}
  if(!native){menu('SNOWSHIFT',msg||'Switch lanes to dodge pines. Jump pink rails. Collect ramps ↑, speed boots » and shields S.<br>← / → switch · Space jumps · or tap<br><small style="font-size:11px;letter-spacing:1px">WEB PLAY · NO CAMERA</small>',[['Ride with taps',()=>start(false)]]);return}
  menu('SNOWSHIFT',msg||'Blink to switch sides. Smile to jump.<br>Dodge pines, jump rails and collect ramps, boots and shields.',[['Camera run',()=>native?native.camera():home('Camera requires the Android build.')],['Ride with taps',()=>start(false)]])
 }
 function calibrate(){
  state='check'
- menu(tracked?'READY':'CONNECTING',tracked?'Blink to switch. Smile to jump.<br>Practise here or drop in now.':'Face the camera in good light.',[...(tracked?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
+ menu(tracked?'READY':'CONNECTING',tracked?'Blink to switch. Smile to jump.<br>Practise here or drop in now.':'Face the camera. In low light, tap Torch.',[...(tracked?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
 }
 function signal(e){
  if(e==='starting'||e==='startingPreview'){live=true;tracked=false;bc=sc=0;calibrate();return}
  if(['denied','nosignal','error','timeout','nokey','busy'].includes(e)){home('Camera unavailable or session ended. Retry or ride with taps.');return}
  if(!live)return
  if(e==='off'){live=false;home();return}
- if(e==='lost'){tracked=false;if(state==='ride'||state==='paused'){state='paused';menu('HOLD','Tracking lost. Timer paused.',[['Exit',()=>home()]])}else if(state==='check')calibrate();return}
+ if(e==='lost'){tracked=false;if(state==='ride'||state==='paused'){state='paused';menu('HOLD','Tracking lost. Timer paused.<br>Too dark? Try Torch.',[['Exit',()=>home()]])}else if(state==='check')calibrate();return}
  if(e==='open'){tracked=true;if(state==='paused')menu('READY','Tracking restored.',[['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])
  else if(state==='check')calibrate();return}
  if(!tracked||!['blink','smile'].includes(e))return
