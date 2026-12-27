@@ -1,0 +1,119 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>Snowshift · Aurora Rush</title><style>
+*{box-sizing:border-box;touch-action:manipulation;user-select:none}body{margin:0;background:#122044;color:white;font:bold 16px Arial;overflow:hidden}canvas,main{position:fixed;inset:0;width:100%;height:100%}main{display:flex;justify-content:flex-end;flex-direction:column;align-items:center;padding:6vw 6vw 5vh;text-align:center;background:linear-gradient(transparent 26%,#10204333 42%,#101e43 72%)}[hidden]{display:none!important}h1{font:italic 1000 12vw Arial;letter-spacing:-.08em;margin:0;text-shadow:3px 4px #ed4264}p{line-height:1.45;max-width:370px}button{font:bold 17px Arial;border:0;color:#142349;background:#93ffdc;border-radius:14px;padding:16px;width:100%;margin-top:9px}button+button,#exit{color:white;background:#202f57;border:1px solid #859bc7}aside{position:fixed;bottom:2%;left:4%;width:92%;display:flex;gap:8px}aside button{font-size:15px}#exit{position:absolute;right:4%;top:2%;width:auto;margin:0;padding:12px}small{color:#98ffdc;letter-spacing:3px}
+body{background:radial-gradient(ellipse at 15% 0%,#125965,transparent 48%),radial-gradient(ellipse at 88% 100%,#3a1757,transparent 55%),#050e20}
+#game{position:relative;margin:auto;width:min(100vw,55dvh);height:100dvh;overflow:hidden;container-type:inline-size;box-shadow:0 0 80px #0008}
+canvas,main,aside{position:absolute}main{background:linear-gradient(transparent 32%,#05102240 47%,#050f22 73%);padding:3cqw 6cqw 4dvh}
+h1{font:italic 1000 12cqw Arial;text-shadow:0 3px #086079,0 6px #031426}small{font:italic 900 4cqw Arial;letter-spacing:.28em;color:#d5ff42;text-shadow:0 2px 4px black}
+button{background:#cdff36;color:#041735;font-weight:900;font-style:italic;cursor:pointer;border-radius:5px;clip-path:polygon(5% 0,100% 0,100% 75%,95% 100%,0 100%,0 25%)}aside button,button+button,#exit{background:#081734ee;color:#deff66;border:1px solid #5bffef}button:active{background:#ff3086;color:white}
+p{font-size:clamp(13px,4cqw,18px);margin:1.3vh auto}aside{bottom:3%}aside button{font-size:5cqw}#exit{top:2.4%}
+</style><div id=game>
+<canvas width=780 height=1560></canvas><main><small>AURORA RUSH</small><h1></h1><p></p><section style="width:100%"></section></main><aside hidden><button id=flip>⇆ Switch</button><button id=hop>↑ Jump</button></aside><button id=exit hidden>Exit</button>
+</div><script>
+const $=q=>document.querySelector(q),g=$('canvas').getContext('2d'),native=window.Auction
+g.scale(2,2)
+let state='home',live=false,tracked=false,bc=0,sc=0,side=-1,x=-1,t=0,world=0,air=-2,lastFlip=-1,hp=3,points=0,combo=0,best=0,hits=0,next=2.5,type=1,feedback='',until=0,check=false
+function menu(title,desc,actions){
+ $('main').hidden=false;$('aside').hidden=$('#exit').hidden=true;$('h1').textContent=title;$('p').innerHTML=desc;$('section').replaceChildren()
+ for(let [name,f] of actions){let b=document.createElement('button');b.textContent=name;b.onclick=f;$('section').append(b)}
+}
+function home(msg=''){
+ state='home';if(live){live=false;native?.stop()}
+ if(!native){menu('SNOWSHIFT',msg||'Switch lanes to dodge pines. Jump the pink rails.<br>← / → switch · Space jumps · or tap<br><small style="font-size:11px;letter-spacing:1px">WEB PLAY · NO CAMERA</small>',[['Ride with taps',()=>start(false)]]);return}
+ menu('SNOWSHIFT',msg||'Blink to switch sides. Smile to jump.<br>Dodge pines and clear the pink rails.',[['Camera run',()=>native?native.camera():home('Camera requires the Android build.')],['Ride with taps',()=>start(false)]])
+}
+function calibrate(){
+ state='check'
+ menu('WARM UP',tracked?'Blink 5 times, then smile and relax twice.<br>Check the counts match before riding.':'Face the camera in good light.',[...(tracked&&bc?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
+}
+function signal(e){
+ if(e==='starting'){live=true;tracked=false;bc=sc=0;calibrate();return}
+ if(['denied','nosignal','error','timeout','nokey','busy'].includes(e)){home('Camera unavailable or session ended. Retry or ride with taps.');return}
+ if(!live)return
+ if(e==='off'){live=false;home();return}
+ if(e==='lost'){tracked=false;if(state==='ride'||state==='paused'){state='paused';menu('HOLD','Tracking lost. Timer paused.',[['Exit',()=>home()]])}else if(state==='check')calibrate();return}
+ if(e==='open'){tracked=true;if(state==='paused')menu('READY','Tracking restored.',[['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])
+ else if(state==='check')calibrate();return}
+ if(!tracked||!['blink','smile'].includes(e))return
+ if(e==='blink')bc++;else sc++
+ if(state==='check'){if(e==='blink'&&bc===1)calibrate();return}
+ move(e==='blink')
+}
+function show(){$('main').hidden=true;$('aside').hidden=$('#exit').hidden=false}
+function start(cam){live=cam;t=points=hits=combo=0;lastFlip=-1;air=-2;hp=3;x=side=-1;next=2.5;type=-1;until=0;state='ride';show()}
+function move(flip){
+ if(state!=='ride')return
+ if(flip){if(t-lastFlip<.36)return;side=-side;lastFlip=t}
+ else{if(t-air<1.05)return;air=t}
+ native?.buzz()
+}
+$('#flip').onclick=()=>move(true);$('#hop').onclick=()=>move(false);$('#exit').onclick=()=>home()
+onkeydown=e=>{if(!e.repeat&&['ArrowLeft','ArrowRight',' '].includes(e.key))move(e.key!==' ')}
+function step(dt){
+ if(state!=='paused')world+=dt*(1+Math.min(hits,20)*.035)
+ if(state!=='ride')return
+ t+=dt;x+=(side-x)*(1-Math.exp(-17*dt))
+ if(t<next)return
+ let good=type===0?t-air<=1.05:side!==type
+ if(good){combo++;let n=100+Math.min(5,combo-1)*25;points+=n;feedback='+'+n+'   × '+combo}
+ else{combo=0;hp--;feedback='OUCH!  −1';native?.buzz()}
+ hits++;until=t+.43
+ if(!hp){state='end';best=Math.max(points,best);menu('WIPEOUT',points+' pts · Best '+best+'<br>'+hits+' obstacles reached',[['Ride again',()=>live&&!tracked?calibrate():start(live)],['Main menu',()=>home()]]);return}
+ next=t+Math.max(1.7,2.45-hits*.055)
+ type=hits%3===1?0:Math.random()<.72?side:-side
+}
+const navy='#122044',mint='#d7ff34',pink='#ff2384'
+function poly(c,...p){g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function rect(c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function circle(c,x,y,r){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function label(str,x,y,n,c='white'){g.fillStyle=c;g.font='900 '+n+'px Arial';g.textAlign='center';g.fillText(str,x,y)}
+function pine(x,y,k,c){g.save();g.translate(x,y);g.scale(k,k);rect(navy,-5,-24,10,24);for(let j=0;j<3;j++){let w=34-j*6,h=-14-j*24;poly(c,-w,h,0,h-55,w,h);poly('#ddfcff',-w*.55,h-24,0,h-55,w*.55,h-24,5,h-29)}g.restore()}
+const bg=document.createElement('canvas');bg.width=780;bg.height=1560
+function landscape(){
+ const h=bg.getContext('2d');h.scale(2,2)
+ let sky=h.createLinearGradient(0,0,0,340);sky.addColorStop(0,'#030b23');sky.addColorStop(.6,'#104875');sky.addColorStop(1,'#b080cc');h.fillStyle=sky;h.fillRect(0,0,390,330)
+ for(let i=1;i<420;i++){h.fillStyle='#e0ffff';h.globalAlpha=.4+.4*Math.cos(i);h.fillRect(i*73.77%390,i*159.33%260,1,1)}
+ h.globalAlpha=1
+ for(let n=0;n<2;n++)for(let i=0;i<390;i++){
+ let y=130+53*Math.sin(i/68+n*3)+16*Math.cos(i/24+n)+n*29
+ let p=h.createLinearGradient(i,0,i,y);p.addColorStop(0,'#008ccc00');p.addColorStop(.72,n?'#00ffee36':'#00ee7888');p.addColorStop(.94,n?'#38fff6bf':'#87ff84eb');p.addColorStop(1,'#31feb000');h.globalAlpha=.55+.18*Math.sin(i/3)+.12*Math.cos(i*2);h.fillStyle=p;h.fillRect(i,0,1,y)}
+ h.globalAlpha=1;h.shadowBlur=30;h.shadowColor='white';h.fillStyle='#eafaff';h.beginPath();h.arc(333,175,15,0,7);h.fill();h.shadowBlur=0
+ for(let n=0;n<3;n++)for(let i=-1;i<9;i++){
+ let x=i*57+n*17,y=176+n*31+Math.sin(i*5.2+n)*24+34*Math.sin(x/122)
+ h.beginPath();h.moveTo(x-100,321);h.lineTo(x,y);h.lineTo(x+100,321);h.fillStyle=['#658ec6','#31578e','#112859'][n];h.fill()
+ h.beginPath();h.moveTo(x-100,321);h.lineTo(x,y);h.lineTo(x+16,y+24);h.lineTo(x,y+12);h.lineTo(x-12,y+42);h.lineTo(x-13,y+30);h.fillStyle='#a5dffa';h.fill()}
+ let snow=h.createLinearGradient(0,280,0,780);snow.addColorStop(0,'#bddbff');snow.addColorStop(1,'#4073aa');h.fillStyle=snow;h.fillRect(0,280,390,500)
+}
+landscape()
+function draw(){
+ g.drawImage(bg,0,0,390,780)
+ poly('#8fcaff',176,280,214,280,530,780,-140,780)
+ for(let s of [-1,1]){g.shadowColor=pink;g.shadowBlur=16;poly('#ff2988',195+s*17,280,195+s*19,280,195+s*326,780,195+s*318,780);g.shadowBlur=0}
+ for(let i=0;i<23;i++){
+ let p=((i+world*6)%23)/23,q=p*p,y=280+520*q,w=17+304*q
+ rect('#c1ddf9',194-3*q,y,2+6*q,2+33*q)
+ for(let s of [-1,1]){let a=195+s*w;rect('#b4d8f6',a,y,4+8*q,7+35*q);if(i%2===0)pine(a+s*(12+q*54),y,.15+q*1.7,i%4?'#164674':navy);else{let H=6+q*90;rect(navy,a,y-H,2,H);poly(pink,a,y-H,a+s*H*.55,y-H*.8,a,y-H*.65)}}
+ }
+ let ride=state==='ride',gap=next-t
+ if(ride){
+ let z=Math.pow(Math.max(0,1-gap/2.5),2),y=280+325*z,k=.18+z*.96
+ if(type){let X=195+type*(8+78*z);pine(X,y,k,'#064466');circle(pink,X,y-45*k,14*k);label('!',X,y-38*k,21*k)}
+ else{let w=20+z*171;rect(navy,195-w,y-37*k,w*2,28*k);rect(pink,195-w,y-40*k,w*2,22*k);for(let i=-4;i<=4;i++)rect('white',195+i*w/5,y-40*k,6*k,22*k)}
+ }
+ let a=195+(ride?x:0)*86,b=ride?605:423,j=ride&&t-air<1.05?Math.sin((t-air)/1.05*Math.PI)*115:0
+ g.shadowColor=pink;g.shadowBlur=19;for(let i of [-1,1])poly(pink,a+i*23,b,a+i*28,b,a+i*44-x*38,780,a+i*35-x*38,780);g.shadowBlur=0;
+ g.save();g.translate(a,b);g.scale(1,.2);circle('#85abd4',0,0,50);g.restore()
+ g.save();g.translate(a,b-j);g.rotate(ride?(side-x)*.26+j*.004:-.2)
+ rect(navy,-46,-7,92,13);rect(pink,-47,-9,94,6)
+ for(let s of [-1,1]){rect(navy,s*17-8,-32,16,24);rect('#daebff',s*31-12,-51,24,13);circle(navy,s*43,-44,7)}
+ rect('#f1fcff',-22,-65,44,39);rect('#baff00',-20,-41,40,6);rect(navy,-13,-57,26,23);label('❯',0,-40,17,mint)
+ circle(navy,0,-79,24);rect(mint,-22,-83,44,7);circle('#fff',8,-94,4);g.restore()
+ if(ride){
+ rect(navy,12,18,285,52);label(points+' PTS',74,51,18);label('♥'.repeat(hp),164,51,20,'#ff8198');label(live?'B'+bc+' S'+sc:'TAP',251,51,14,mint)
+ let cmd=type===0?(t-air+gap<=1.05?'AIR TIME':gap>1?'RAIL AHEAD':live?'SMILE TO JUMP':'JUMP  ↑'):type===side?(live?'BLINK TO SWITCH':'SWITCH  ⇆'):'HOLD LINE'
+ rect('#071532e6',64,104,262,58);label(t<until?feedback:cmd,195,140,23,mint);rect(pink,64,157,262*Math.min(1,gap/2.5),5)
+ }else if(state==='check'){rect(navy,30,32,330,62);label('Blinks '+bc+'   /   Smiles '+sc,195,71,21,mint)}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='ride'&&!live){state='paused';menu('PAUSED','Ready to ride?', [['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])}})
+let prev=0;function frame(now){step(Math.min(.08,(now-prev)/1000));prev=now;draw();requestAnimationFrame(frame)}home();requestAnimationFrame(frame)
+</script>
