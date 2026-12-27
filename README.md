@@ -5,3 +5,11 @@ A two-lane downhill arcade game. Dodge pines by switching sides, jump pink rails
 Open docs/index.html locally or use [the browser edition](https://mizzen-studios.github.io/snowshift/). No install, camera or API key. Tap Switch or Jump, or use either arrow key to swap lanes and Space to jump.
 
 This is the touch and keyboard version. The separate Android prototype uses SmartSpectra blink and expression events. Browser play does not demonstrate live camera detection.
+
+## v0.15 — deeper course and power-ups
+Obstacles, track edges and pickups share a distance-based perspective projection. Up to 240 world metres are visible, fading in at the horizon instead of spawning near the rider. Pace rises from 65 to 122 km/h; speed boots add a five-second 28% boost. Pink ramps launch an automatic super-jump, cyan S shields absorb one hit, and purple gems award 250 points. A safe gap separates every obstacle row.
+
+Sound effects are original procedurally generated filtered-noise foley (no music, samples, or external audio requests). SFX can be muted. Gameplay and boost timers freeze on pause or when the page is hidden.
+
+## Regression checks
+With Node.js, Playwright and Chromium installed, run `node tests/gameplay.cjs`. The local harness checks projection, preview distance, progression, every pickup, collisions, pause, restart and a five-minute simulation. Its camera events are test doubles, not physical SDK evidence. Override the Chromium executable path in the harness for your environment. Physical Android camera and audio performance remain to be checked.
