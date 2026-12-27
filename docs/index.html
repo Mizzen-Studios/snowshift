@@ -15,7 +15,7 @@ const $=q=>document.querySelector(q),g=$('canvas').getContext('2d'),native=windo
 g.scale(2,2)
 let course=[],distance=0,pace=18,boostUntil=0,shield=false,jumpDuration=1.05,serial=0;
 const VIEW=240, GAP=72;
-function project(z,lane=0){const scale=20/(Math.max(-5,z)+20);return {scale,X:195+lane*58*scale,Y:260+330*scale}}
+function project(z,lane=0){const scale=20/(Math.max(-5,z)+20);return {scale,X:195+lane*86*scale,Y:260+330*scale}}
 function speedAt(seconds){return Math.min(34,18+seconds*.13)}
 let state='home',live=false,tracked=false,bc=0,sc=0,side=-1,x=-1,t=0,world=0,air=-2,lastFlip=-1,hp=3,points=0,combo=0,best=0,hits=0,next=2.5,type=1,feedback='',until=0,check=false
 function menu(title,desc,actions){
@@ -29,10 +29,10 @@ function home(msg=''){
 }
 function calibrate(){
  state='check'
- menu('WARM UP',tracked?'Blink 5 times, then smile and relax twice.<br>Check the counts match before riding.':'Face the camera in good light.',[...(tracked&&bc?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
+ menu(tracked?'READY':'CONNECTING',tracked?'Blink to switch. Smile to jump.<br>Practise here or drop in now.':'Face the camera in good light.',[...(tracked?[['Drop in',()=>start(true)]]:[]),['Reset counts',()=>{bc=sc=0;calibrate()}],['Exit camera',()=>home()]])
 }
 function signal(e){
- if(e==='starting'){live=true;tracked=false;bc=sc=0;calibrate();return}
+ if(e==='starting'||e==='startingPreview'){live=true;tracked=false;bc=sc=0;calibrate();return}
  if(['denied','nosignal','error','timeout','nokey','busy'].includes(e)){home('Camera unavailable or session ended. Retry or ride with taps.');return}
  if(!live)return
  if(e==='off'){live=false;home();return}
@@ -41,7 +41,7 @@ function signal(e){
  else if(state==='check')calibrate();return}
  if(!tracked||!['blink','smile'].includes(e))return
  if(e==='blink')bc++;else sc++
- if(state==='check'){if(e==='blink'&&bc===1)calibrate();return}
+ if(state==='check')return
  move(e==='blink')
 }
 function show(){$('main').hidden=true;$('aside').hidden=$('#exit').hidden=false}
@@ -131,16 +131,16 @@ function terrainShadow(X,Y,w,h,angle){
  circle(m,0,0,1);g.restore()}
 function draw(){
  const ride=state==='ride',gap=next-t,turn=ride?x:Math.sin(world*.65)*.25
- g.drawImage(sprites[0],-9-turn*5,-2,408,792)
+ g.drawImage(sprites[0],-9,-2,408,792)
  let wash=g.createLinearGradient(0,320,0,760);wash.addColorStop(0,'#f0f6ff00');wash.addColorStop(.7,'#edfaff47');wash.addColorStop(1,'#415e9075');rect(wash,0,320,390,460)
  const C=195-turn*5,H=260
  // All moving geometry shares the same ground-plane projection.
  for(const sign of [-1,1]){
-  const far=project(VIEW,sign*2.3),near=project(-5,sign*2.3);
-  for(const width of [7,2])line(width===7?'#ff209e40':'#ff8fdc',width,far.X,far.Y,near.X,near.Y);
-  for(let z=VIEW;z>0;z-=16){const p=project((z-distance%16),sign*2.3),h=65*p.scale;g.drawImage(sprites[4],p.X-h*.5,p.Y-h,h,h)}
+  const far=project(VIEW,sign*7.4),near=project(-5,sign*7.4);
+  for(const width of [7,2])line(width===7?'#ff209e40':'#ff8fdc',width,195,260,near.X,near.Y);
+  for(let z=VIEW;z>0;z-=42){const p=project((z-distance%42),sign*7.4),h=196*p.scale;g.drawImage(sprites[4],p.X-h*.5,p.Y-h,h,h)}
  }
- for(let i=0;i<30;i++){const z=(i*9-distance%9),p=project(z),q=project(z+1);line('#ebfaffb0',Math.max(.3,p.scale*2),p.X,p.Y,q.X,q.Y)}
+ for(let i=0;i<30;i++){const z=(i*9-distance%9),p=project(z),q=project(z+4);line('#ebfaffb0',Math.max(.3,p.scale*10),p.X,p.Y,q.X,q.Y)}
  for(let i=0;i<70;i++){const q=((i*.367+world*.72)%1)**2,dx=Math.sin(i*825)*590;line('#ffffff42',.25+q,C+q*dx,H+q*550,C+q*dx*1.04,H+q*572)}
  let target=type===side,rail=type===0;
  if(ride)for(const o of [...course].sort((a,b)=>b.z-a.z)){
@@ -148,8 +148,8 @@ function draw(){
   const p=project(o.z,o.lane),{X,Y}=p,k=p.scale;
   g.save();g.globalAlpha=Math.min(1,(VIEW-o.z)/25);
   if(o.kind==='obstacle'){
-   if(o.lane!==0){const h=220*k;terrainShadow(X,Y,h*.3,h*.05,-.1);g.drawImage(sprites[2],X-h/3,Y-h,h*2/3,h)}
-   else{const w=250*k;terrainShadow(X,Y,w*.5,w*.04,0);g.drawImage(sprites[5],X-w/2,Y-w*.25,w,w/3)}
+   if(o.lane!==0){const h=295*k;terrainShadow(X,Y,h*.3,h*.05,-.1);g.drawImage(sprites[2],X-h/3,Y-h,h*2/3,h)}
+   else{const w=334*k;terrainShadow(X,Y,w*.5,w*.04,0);g.drawImage(sprites[5],X-w/2,Y-w*.25,w,w/3)}
   }else{
    terrainShadow(X,Y,24*k,7*k,0);g.translate(X,Y);g.scale(k,k);
    const c=o.kind==='ramp'?'#ff56bd':o.kind==='boots'?'#dfff42':o.kind==='shield'?'#55eeff':'#c2a0ff';
@@ -159,8 +159,8 @@ function draw(){
   }
   g.restore();
  }
- const a=ride?195+x*58:195,b=ride?632:470,dir=ride?(x>0?-1:1):1,j=ride?jumpHeight()*135:0
- g.save();g.translate(a,b);g.scale(dir,1)
+ const a=ride?195+x*86:195,b=ride?618:470,dir=ride?(x>0?-1:1):1,j=ride?jumpHeight()*135:0
+ g.save();g.translate(a,b);g.scale(dir,1);if(ride)g.scale(.66,.66)
  g.save();g.translate(6,-46);g.rotate(.36);g.scale(1,.27);let shadow=g.createRadialGradient(0,0,0,0,0,118);shadow.addColorStop(0,'#13234c99');shadow.addColorStop(1,'#253e7400');circle(shadow,0,0,118);g.restore()
  if(!j){
  terrainShadow(9,-39,125,20,.39);for(let k of [-44,18]){
@@ -179,7 +179,7 @@ function draw(){
  g.globalAlpha=1}
  g.translate(0,-j+3*Math.sin(world*6));g.rotate(-.13+(ride?(side-x)*dir*.09:0)+.025*Math.sin(world*4)+j*.003)
  g.drawImage(sprites[1],-118,-276,249,280);g.restore()
- if(!j){g.save();g.translate(a,b);g.scale(dir,1)
+ if(!j){g.save();g.translate(a,b);g.scale(dir,1);if(ride)g.scale(.66,.66)
  g.globalAlpha=.76;g.drawImage(sprites[3],-148,-110,184+5*Math.cos(world*7),90)
  g.save();g.translate(25,-21);g.rotate(-.43);g.globalAlpha=.6;g.drawImage(sprites[3],-202,-63,206,70+25*Math.abs(x-side));g.restore()
  for(let i=0;i<300;i++){let q=(world*1.8+i*.382)%1;g.globalAlpha=.92*(1-q);circle('white',-37+Math.sin(i*7)*(35+q*81)-q*66,-54+q*(110+97*Math.sin(i*31))-Math.sin(q*3)*59,.25+(i%8)*.18)}
@@ -201,5 +201,5 @@ function draw(){
  }else if(state==='check'){panel(30,32,330,62,aqua);words('Blinks '+bc+'   /   Smiles '+sc,195,71,21,mint)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)audioCtx?.suspend();else if(!muted)audioCtx?.resume().catch(()=>{});if(document.hidden&&state==='ride'){state='paused';menu('PAUSED','Ready to ride?', [['Resume',()=>{state='ride';show()}],['Exit',()=>home()]])}})
-let prev=0;function frame(now){step(Math.min(.08,(now-prev)/1000));prev=now;draw();requestAnimationFrame(frame)}Promise.all(sprites.map(i=>i.decode())).then(()=>{home();requestAnimationFrame(frame)})
+let prev=0;function frame(now){step(Math.min(.08,(now-prev)/1000));prev=now;draw();requestAnimationFrame(frame)}Promise.all(sprites.map(i=>i.decode())).then(()=>{if(state==='home')home();requestAnimationFrame(frame)})
 </script>
