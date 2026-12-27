@@ -18,3 +18,6 @@ With participant consent, choose Agree & start camera. Enter your own API key in
 
 ## Privacy
 The game does not save camera footage or a measurement history. The app keeps the entered key in memory across runs and clears its own token on activity destruction. SDK telemetry is disabled; this does not imply offline operation. Internet access is required. Check [Presage privacy information](https://smartspectra.presagetech.com/docs/telemetry-and-privacy/) for provider processing. Do not record credentials. Use Exit to stop sensing; the app also requests stop on backgrounding or after three minutes.
+
+## Before using camera mode
+For adults 18+ only. Snowshift is a game, not a medical device. Do not use it for diagnosis or treatment or reverse engineer Presage technology. The game is provided by its developer, not Presage. To the extent permitted by law it is provided as is, without warranties or liability on the part of Presage. Direct game questions to the developer via this repository. See [Presage terms](https://presagetech.com/legal/terms-of-service) and the [SDK privacy policy](https://presagetech.com/legal/privacy-policy) before connecting. No AI Insights requests are made. Authentication and model delivery may still involve service traffic.
