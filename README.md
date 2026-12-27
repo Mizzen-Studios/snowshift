@@ -1,6 +1,8 @@
 # Snowshift · Aurora Rush
 A two-lane downhill arcade game. Dodge pines by switching sides, jump pink rails and chain clean passes for bonus points.
 
+**[Android v0.18 · SmartSpectra setup and signal guide](android/README.md)** — blink to switch lanes, smile to jump. Torch adds a white screen border for low light. Base speed reaches its cap at 50 seconds.
+
 ## Play
 Open docs/index.html locally or use [the browser edition](https://mizzen-studios.github.io/snowshift/). No install, camera or API key. Tap Switch or Jump, or use either arrow key to swap lanes and Space to jump.
 
